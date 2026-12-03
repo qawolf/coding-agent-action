@@ -1,0 +1,43 @@
+qawolf-fix:
+  rules:
+    - if: $QAWOLF_FIX
+  image: node:22
+  timeout: 1h
+  id_tokens:
+    QAWOLF_ID_TOKEN:
+      aud: https://app.qawolf.com
+  variables:
+    QAWOLF_URL: https://app.qawolf.com/api/v1/coding-agent/fixes/$QAWOLF_FIX
+    QAWOLF_PROMPT_FILE: /tmp/qawolf-prompt.md
+    QAWOLF_RESULT_FILE: /tmp/qawolf-result.json
+  script:
+    - |
+      if [ -n "$ANTHROPIC_API_KEY$CLAUDE_CODE_OAUTH_TOKEN" ]; then AGENT=claude-code
+      elif [ -n "$OPENAI_API_KEY" ]; then AGENT=codex
+      elif [ -n "$CURSOR_API_KEY" ]; then AGENT=cursor
+      else AGENT=none; fi
+    - |
+      curl -fsS --retry 5 "$QAWOLF_URL/start" -H "Authorization: Bearer $QAWOLF_ID_TOKEN" -H "Content-Type: application/json" -d "{\"agent\":\"$AGENT\"}" -o /tmp/qawolf-fix.json
+    - node -p 'require("/tmp/qawolf-fix.json").prompt ?? ""' > "$QAWOLF_PROMPT_FILE"
+    - BRANCH="qawolf/fix/$QAWOLF_FIX"
+    - git switch -c "$BRANCH"
+    - git config user.name "$GITLAB_USER_NAME" && git config user.email "$GITLAB_USER_EMAIL"
+    - |
+      case "$AGENT" in
+        claude-code) npx -y @anthropic-ai/claude-code -p --permission-mode acceptEdits --allowedTools Bash < "$QAWOLF_PROMPT_FILE" ;;
+        codex) CODEX_API_KEY="$OPENAI_API_KEY" npx -y @openai/codex exec --sandbox danger-full-access - < "$QAWOLF_PROMPT_FILE" ;;
+        cursor) curl -fsS https://cursor.com/install | bash && ~/.local/bin/agent -p --force "$(cat "$QAWOLF_PROMPT_FILE")" ;;
+        *) echo '{"status":"not_set_up"}' > "$QAWOLF_RESULT_FILE" ;;
+      esac
+    - |
+      if [ "$(node -p 'require(process.env.QAWOLF_RESULT_FILE).status')" = fixed ]; then
+        git add -A
+        git commit -m "$(node -p 'require(process.env.QAWOLF_RESULT_FILE).title')" || true
+        git push "https://gitlab-ci-token:$CI_JOB_TOKEN@$CI_SERVER_HOST/$CI_PROJECT_PATH.git" "HEAD:refs/heads/$BRANCH"
+        node -e 'const fs = require("fs"); const [file, branch, headSha] = process.argv.slice(1); fs.writeFileSync(file, JSON.stringify({ ...JSON.parse(fs.readFileSync(file, "utf8")), branch, headSha }))' "$QAWOLF_RESULT_FILE" "$BRANCH" "$(git rev-parse HEAD)"
+      fi
+  after_script:
+    - |
+      test -f "$QAWOLF_PROMPT_FILE" || exit 0
+      test -f "$QAWOLF_RESULT_FILE" || echo '{"status":"failed","summary":"The job ended without a result"}' > "$QAWOLF_RESULT_FILE"
+      curl -fsS --retry 5 "$QAWOLF_URL/events?type=finished" -H "Authorization: Bearer $(node -p 'require("/tmp/qawolf-fix.json").token')" -H "Idempotency-Key: $CI_JOB_ID" -H "Content-Type: application/json" --data-binary @"$QAWOLF_RESULT_FILE"

@@ -106,7 +106,7 @@ describe("runMainStep", () => {
     expect(core.setFailed).not.toHaveBeenCalled();
   });
 
-  it("reports the missing agent and fails with the secrets to add", async () => {
+  it("reports the missing agent and fails with the secrets and the variable to add", async () => {
     const core = makeCore(inputsFor("fix_8c2k4w", "none"));
     const fetch = makeFetch(Response.json({ token: "qawolf_fix_secret" }));
 
@@ -115,7 +115,7 @@ describe("runMainStep", () => {
     expect(sentRequest(fetch, 0).body).toEqual({ agent: "none" });
     expect(core.setOutput).toHaveBeenCalledWith("agent", "");
     expect(core.setFailed).toHaveBeenCalledWith(
-      "No coding agent: add ANTHROPIC_API_KEY, CLAUDE_CODE_OAUTH_TOKEN, OPENAI_API_KEY or CURSOR_API_KEY as a repository secret, or use the Your command step",
+      "No coding agent: add ANTHROPIC_API_KEY, CLAUDE_CODE_OAUTH_TOKEN, OPENAI_API_KEY or CURSOR_API_KEY as a repository secret, set the repository variable ANTHROPIC_FEDERATION_RULE_ID for Anthropic federation or OPENAI_IDENTITY_PROVIDER_ID for OpenAI federation, or use the Your command step",
     );
     expect(core.exportVariable).not.toHaveBeenCalled();
   });

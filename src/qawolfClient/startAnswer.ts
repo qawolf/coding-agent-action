@@ -10,6 +10,7 @@ const handoffAnswerSchema = z.object({
   branch: z.string().regex(/^[\w.][\w./-]*$/),
   fixUrl: z.url(),
   prompt: z.string().min(1),
+  pullRequestNumber: z.number().int().positive().optional(),
   token: tokenSchema,
 });
 

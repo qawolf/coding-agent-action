@@ -1,3 +1,15 @@
+## v1.1.0
+
+- QA Wolf no longer runs the bug's flows on a `previewUrl` from the agent's result. The README's result shape no longer has it. Report the preview as a deployment of the pull request.
+- The workflow file lets Claude Code sign in with Anthropic Workload Identity Federation, with no stored key. Set the repository variable `ANTHROPIC_FEDERATION_RULE_ID` to turn it on, with `ANTHROPIC_ORGANIZATION_ID`, and optionally `ANTHROPIC_SERVICE_ACCOUNT_ID` and `ANTHROPIC_WORKSPACE_ID`. The Claude Code step then gets no `ANTHROPIC_API_KEY` and no `CLAUDE_CODE_OAUTH_TOKEN`, and it writes a new GitHub identity token for Anthropic every minute while the agent runs. A stored key still works when the variable is not set. The step prints the subject of the run's identity token, because a repository created after July 15, 2026 has a subject with IDs.
+- The workflow file lets Codex sign in with OpenAI workload identity federation, with no stored key. Set the repository variable `OPENAI_IDENTITY_PROVIDER_ID` to turn it on, with `OPENAI_SERVICE_ACCOUNT_ID` and `OPENAI_WIF_AUDIENCE`. The Codex step then gets no `OPENAI_API_KEY`. It trades a GitHub identity token for an OpenAI access token every minute while the agent runs, and Codex reads the token from a file. A stored key still works when the variable is not set. The Codex federation for a ChatGPT workspace is not supported.
+- The Claude Code, Codex and Cursor steps, and the "Your command" example, remove GitHub's identity token request variables from the agent's environment. This is a reduction and not a guard.
+- The message for a workflow with no agent names the two federation variables too.
+- The workflow template and the README say that QA Wolf opens a pull request, because QA Wolf now opens it ready for review and not as a draft. The action's behavior does not change.
+- The action continues a fix's pull request when a reviewer submits a review on it. QA Wolf's answer to the start then names the pull request. The action makes no new branch, exports `QAWOLF_REVIEW_FILE`, and sets the new output `pull-request`.
+- The reference workflow has the new input `pull_request`, the new permission `pull-requests: read`, and the new step "Continue the pull request". The step checks out the fix's branch and writes the reviews of people who can push to `QAWOLF_REVIEW_FILE`. Copy the new file to use reviews.
+- The "Continue the pull request" step fetches history until the fix's branch and the pull request's base branch share a commit, and sets `QAWOLF_BASE_REF`, so the agent can read the pull request's diff. The step fails when GitHub gives no answer for a reviewer's permission.
+
 ## v1.0.0
 
 - New GitHub action that hands a bug that QA Wolf found to your own coding agent in your own CI. It proves the run to QA Wolf with GitHub's OIDC token, gets the prompt and a fix token, makes the fix's branch, and exports `QAWOLF_PROMPT_FILE`, `QAWOLF_RESULT_FILE`, `QAWOLF_BRANCH`, `QAWOLF_FIX_ID`, `QAWOLF_FIX_URL` and `QAWOLF_FIX_TOKEN` for the agent's step. Its post step reports the agent's result to QA Wolf when the job ends.

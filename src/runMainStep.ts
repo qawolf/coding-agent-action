@@ -2,7 +2,7 @@ import { join } from "node:path";
 
 import type { ActionCore } from "./actionCore.js";
 import type { RunGit } from "./git.js";
-import { makeFixBranch } from "./git.js";
+import { makeFixBranch, setCommitAuthor } from "./git.js";
 import { validateInput } from "./inputs.js";
 import type { QaWolfClient, StartAnswer } from "./qawolfClient/index.js";
 import { saveFix } from "./savedFix.js";
@@ -10,7 +10,7 @@ import { saveFix } from "./savedFix.js";
 const oidcAudience = "https://app.qawolf.com";
 
 const noAgentMessage =
-  "No coding agent: add ANTHROPIC_API_KEY, CLAUDE_CODE_OAUTH_TOKEN, OPENAI_API_KEY or CURSOR_API_KEY as a repository secret, or use the Your command step";
+  "No coding agent: add ANTHROPIC_API_KEY, CLAUDE_CODE_OAUTH_TOKEN, OPENAI_API_KEY or CURSOR_API_KEY as a repository secret, set the repository variable ANTHROPIC_FEDERATION_RULE_ID for Anthropic federation or OPENAI_IDENTITY_PROVIDER_ID for OpenAI federation, or use the Your command step";
 
 export type MainStepDependencies = {
   core: ActionCore;
@@ -48,7 +48,16 @@ async function handOff(options: {
   });
 
   await deps.writeTextFile({ path: promptFile, text: answer.prompt });
-  await makeFixBranch({ branch: answer.branch, runGit: deps.runGit });
+  const { pullRequestNumber } = answer;
+  if (pullRequestNumber === undefined)
+    await makeFixBranch({ branch: answer.branch, runGit: deps.runGit });
+  else {
+    await setCommitAuthor(deps.runGit);
+    core.exportVariable(
+      "QAWOLF_REVIEW_FILE",
+      join(deps.runnerTemp, `qawolf-${fixId}-reviews.json`),
+    );
+  }
 
   core.exportVariable("QAWOLF_PROMPT_FILE", promptFile);
   core.exportVariable("QAWOLF_RESULT_FILE", resultFile);
@@ -57,8 +66,14 @@ async function handOff(options: {
   core.exportVariable("QAWOLF_FIX_URL", answer.fixUrl);
   core.exportVariable("QAWOLF_FIX_TOKEN", answer.token);
   core.setOutput("agent", agent);
+  core.setOutput(
+    "pull-request",
+    pullRequestNumber === undefined ? "" : String(pullRequestNumber),
+  );
   core.info(
-    `QA Wolf started fix ${fixId} on the branch ${answer.branch}. The ${agent} step runs next. ${answer.fixUrl}`,
+    pullRequestNumber === undefined
+      ? `QA Wolf started fix ${fixId} on the branch ${answer.branch}. The ${agent} step runs next. ${answer.fixUrl}`
+      : `QA Wolf continues fix ${fixId} on pull request #${pullRequestNumber}. The workflow checks out ${answer.branch} and saves the reviews, then the ${agent} step runs. ${answer.fixUrl}`,
   );
 }
 

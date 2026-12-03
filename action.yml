@@ -17,6 +17,8 @@ inputs:
 outputs:
   agent:
     description: "The agent whose step runs. Empty for a setup check and when there is no agent, so no agent step runs."
+  pull-request:
+    description: "The number of the pull request to continue, when a reviewer submitted a review on the fix. Empty for a first fix."
 runs:
   using: "node24"
   main: "dist/index.js"

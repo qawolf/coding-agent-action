@@ -5,14 +5,18 @@ export const botAuthor = {
   name: "github-actions[bot]",
 };
 
+export async function setCommitAuthor(runGit: RunGit): Promise<void> {
+  await runGit(["config", "user.name", botAuthor.name]);
+  await runGit(["config", "user.email", botAuthor.email]);
+}
+
 export async function makeFixBranch(options: {
   branch: string;
   runGit: RunGit;
 }): Promise<void> {
   const { branch, runGit } = options;
   await runGit(["switch", "-c", branch]);
-  await runGit(["config", "user.name", botAuthor.name]);
-  await runGit(["config", "user.email", botAuthor.email]);
+  await setCommitAuthor(runGit);
 }
 
 export async function readHeadSha(
